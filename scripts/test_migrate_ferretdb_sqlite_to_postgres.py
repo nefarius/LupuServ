@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 import json
 import sqlite3
@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from zoneinfo import ZoneInfo
 
-from migrate_ferretdb_sqlite_to_postgres import COLLECTIONS, copy_value, load, parse
+from migrate_ferretdb_sqlite_to_postgres import COLLECTIONS, UTC, copy_value, load, parse
 
 
 class MigrationTests(unittest.TestCase):

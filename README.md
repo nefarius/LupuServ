@@ -74,6 +74,9 @@ docker buildx build --platform linux/arm/v7 --load -t lupuserv:local .
 
 For managed builds and tests, run `dotnet test -c Release` with the SDK selected by `global.json`.
 Set `LUPUSERV_TEST_POSTGRES` to a test database connection string to exercise the PostgreSQL store as CI does.
+The image runs as the non-root .NET `app` user (UID 1654). On Linux, grant UID 1654 read access
+to the mounted settings file (for example with an ACL); do not make a file containing credentials
+world-readable. Set `Service:Port` to an unprivileged container port and map the external port in Compose.
 
 ## How to set up
 
@@ -125,10 +128,20 @@ You can choose one of the supported SMS Gateway Providers outlined below:
   Codes settings:  
   ![PIN-Codes](./assets/D4JOzRXITd.png)
 
+## Remote PostgreSQL example
+`deploy/postgres/compose.yaml` initializes separate app and backup roles on an empty data directory.
+Set `POSTGRES_BIND_IP` to the database host's private address and provide distinct
+`POSTGRES_ADMIN_PASSWORD`, `POSTGRES_APP_PASSWORD`, and `POSTGRES_BACKUP_PASSWORD` in a private
+Compose environment file. Set `ConnectionStrings:Events` in the worker to use the `lupuserv` role.
+Update `deploy/postgres/pg_hba.conf` to match the actual source address seen by PostgreSQL.
+Its example permits only `10.20.0.10/32`, the source address after the Aussee WireGuard SNAT.
+Keep port 5432 off the WAN. The example uses the `postgres-backup-local` project's daily backup scheduler.
+Initialization scripts are not rerun when an existing PostgreSQL data directory is reused.
+
 ## Migrate from FerretDB v1
 Use SQLite's backup API to make a consistent snapshot, or stop the old writer and copy the
-database with any remaining WAL. Keep the original data and configuration for rollback. With
-SQLite 3.37 or newer, run:
+database with any remaining WAL. Keep the original data and configuration for rollback. With Python
+3.9 or newer linked against SQLite 3.37 or newer, run:
 
 ```bash
 python3 scripts/migrate_ferretdb_sqlite_to_postgres.py snapshot.sqlite \
@@ -137,8 +150,17 @@ python3 scripts/migrate_ferretdb_sqlite_to_postgres.py snapshot.sqlite \
 
 Use the site's timezone for old string-valued dates. Empty legacy dates use the ObjectId creation
 time and are marked in `legacy_timestamp_source`. After the new build has initialized `events`,
-repeat with `--emit-sql` and pipe to `psql -X` with shell `pipefail` enabled. Keep the SQL stream
-private: it contains event data. The import checks the complete legacy row set before committing;
+run this from an authorized host, replacing the address with your private PostgreSQL endpoint.
+Provide the PostgreSQL password via a protected `.pgpass` file or another standard libpq mechanism.
+
+```bash
+set -o pipefail
+python3 scripts/migrate_ferretdb_sqlite_to_postgres.py snapshot.sqlite \
+  --legacy-timezone Europe/Vienna --emit-sql |
+  psql -X -v ON_ERROR_STOP=1 -h 10.20.0.2 -U lupuserv -d lupuserv-events
+```
+
+Keep the SQL stream private: it contains event data. The import checks the complete legacy row set before committing;
 re-running it against the same snapshot won't duplicate events. Rehearse on an isolated database
 and take the final snapshot after quiescing the old writer.
 
@@ -152,7 +174,10 @@ This application benefits from these awesome projects ❤ (appearance in no spec
 - [Polly](https://github.com/App-vNext/Polly#rate-limit)
 - [Npgsql](https://www.npgsql.org/)
 - [PostgreSQL](https://www.postgresql.org/)
+- [postgres-backup-local](https://github.com/prodrigestivill/docker-postgres-backup-local)
 - [Refit](https://github.com/reactiveui/refit)
+- [Ardalis.SmartEnum](https://github.com/ardalis/SmartEnum)
+- [Serilog.Sinks.Console](https://github.com/serilog/serilog-sinks-console)
 
 ### References
 

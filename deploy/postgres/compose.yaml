@@ -6,14 +6,17 @@ services:
     environment:
       POSTGRES_DB: lupuserv-events
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set a PostgreSQL admin password}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set a PostgreSQL app password}
+      POSTGRES_BACKUP_PASSWORD: ${POSTGRES_BACKUP_PASSWORD:?Set a PostgreSQL backup password}
     command: ["postgres", "-c", "hba_file=/etc/lupuserv-pg_hba.conf"]
     ports:
       - "${POSTGRES_BIND_IP:?Set the private host address}:5432:5432"
     volumes:
       - ./data:/var/lib/postgresql
       - ./pg_hba.conf:/etc/lupuserv-pg_hba.conf:ro
+      - ./init-roles.sql:/docker-entrypoint-initdb.d/10-init-roles.sql:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "lupuserv-events"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "lupuserv-events"]
       interval: 5s
       timeout: 5s
       retries: 10

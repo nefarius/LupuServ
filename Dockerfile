@@ -12,4 +12,5 @@ RUN dotnet publish src/LupuServ.csproj -c Release --no-restore --no-self-contain
 FROM mcr.microsoft.com/dotnet/runtime:10.0-alpine AS final
 WORKDIR /app
 COPY --from=build /app/publish .
+USER $APP_UID
 ENTRYPOINT ["dotnet", "LupuServ.dll"]

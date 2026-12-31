@@ -63,6 +63,7 @@ Global
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
+		{AF579FA3-B8A4-4B14-97A2-10E2F449774E} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{A89128B9-684D-4EC8-96B4-F3A4E2C8B69A} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution

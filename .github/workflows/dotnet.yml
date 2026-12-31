@@ -1,6 +1,7 @@
 name: .NET
 
 on:
+  workflow_call:
   push:
     branches: [ "master" ]
     paths-ignore:
@@ -12,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: dotnet-${{ github.ref }}
+  group: dotnet-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

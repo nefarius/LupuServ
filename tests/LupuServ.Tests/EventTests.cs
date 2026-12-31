@@ -48,8 +48,8 @@ public sealed class EventTests
         Assert.True(ZoneMobilityEvent.TryParse(mobility, out var movement));
         var statusRow = Assert.IsType<SensorStatusEvent>(status).ToRecord(sensor);
         var movementRow = Assert.IsType<ZoneMobilityEvent>(movement).ToRecord(mobility);
-        Assert.Equal(("SensorStatus", 0, "Panel", 1), (statusRow.Kind, statusRow.ZoneId!.Value, statusRow.SensorName, statusRow.EventTypeValue));
-        Assert.Equal(("ZoneMobility", 3, "Door", 1), (movementRow.Kind, movementRow.ZoneId!.Value, movementRow.SensorName, movementRow.EventTypeValue));
+        Assert.Equal(("SensorStatus", (int?)0, "Panel", 1), (statusRow.Kind, statusRow.ZoneId, statusRow.SensorName, statusRow.EventTypeValue));
+        Assert.Equal(("ZoneMobility", (int?)3, "Door", 1), (movementRow.Kind, movementRow.ZoneId, movementRow.SensorName, movementRow.EventTypeValue));
     }
 
     [Theory]
