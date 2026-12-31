@@ -16,7 +16,13 @@ services:
       - ./pg_hba.conf:/etc/lupuserv-pg_hba.conf:ro
       - ./init-roles.sql:/docker-entrypoint-initdb.d/10-init-roles.sql:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "lupuserv-events"]
+      # Use peer auth as the postgres OS user. The init-only server has no TCP listeners.
+      test:
+        - CMD-SHELL
+        - >-
+          gosu postgres psql -X -w -U postgres -d lupuserv-events -Atqc
+          "SELECT setting <> '' FROM pg_settings WHERE name = 'listen_addresses'"
+          | grep -qx t
       interval: 5s
       timeout: 5s
       retries: 10
