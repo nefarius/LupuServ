@@ -11,13 +11,14 @@ public sealed class PostgresEventStoreTests
     [PostgresFact]
     public async Task PersistsEventInUtcAndPreservesNullsAndText()
     {
-        await using var admin = NpgsqlDataSource.Create(Environment.GetEnvironmentVariable("LUPUSERV_TEST_POSTGRES")!);
+        var connectionString = Environment.GetEnvironmentVariable("LUPUSERV_TEST_POSTGRES")!;
+        await using var admin = NpgsqlDataSource.Create(connectionString);
         var schema = $"test_{Guid.NewGuid():N}";
         await using (var create = admin.CreateCommand($"CREATE SCHEMA {schema}"))
             await create.ExecuteNonQueryAsync();
         try
         {
-            var builder = new NpgsqlConnectionStringBuilder(admin.ConnectionString) { SearchPath = schema };
+            var builder = new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema };
             await using var db = NpgsqlDataSource.Create(builder.ConnectionString);
             var store = new PostgresEventStore(db, NullLogger<PostgresEventStore>.Instance);
             await store.EnsureSchemaAsync();
