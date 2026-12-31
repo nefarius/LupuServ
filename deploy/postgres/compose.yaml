@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: lupuserv-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: lupuserv-events
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set a PostgreSQL admin password}
+    command: ["postgres", "-c", "hba_file=/etc/lupuserv-pg_hba.conf"]
+    ports:
+      - "${POSTGRES_BIND_IP:?Set the private host address}:5432:5432"
+    volumes:
+      - ./data:/var/lib/postgresql
+      - ./pg_hba.conf:/etc/lupuserv-pg_hba.conf:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "lupuserv-events"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backup:
+    image: prodrigestivill/postgres-backup-local:18-alpine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: lupuserv-events
+      POSTGRES_USER: lupuserv_backup
+      POSTGRES_PASSWORD: ${POSTGRES_BACKUP_PASSWORD:?Set a PostgreSQL backup password}
+      SCHEDULE: "@daily"
+      BACKUP_KEEP_DAYS: "7"
+      BACKUP_KEEP_WEEKS: "4"
+      BACKUP_KEEP_MONTHS: "6"
+    volumes:
+      - ./backups:/backups
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
