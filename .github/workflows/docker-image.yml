@@ -58,10 +58,14 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Resolve registry image name
+        id: registry
+        shell: bash
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         id: meta
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ${{ steps.registry.outputs.image }}
           flavor: latest=false
           tags: |
             type=sha,format=long
@@ -80,20 +84,20 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64,linux/arm/v7
-          outputs: type=image,name=ghcr.io/nefarius/lupuserv,push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=${{ steps.registry.outputs.image }},push-by-digest=true,name-canonical=true,push=true
           provenance: mode=max
           sbom: true
           labels: ${{ steps.meta.outputs.labels }}
           build-args: MINVERVERSIONOVERRIDE=${{ steps.version.outputs.value }}
       - name: Smoke-test and promote the published digest
         env:
+          IMAGE: ${{ steps.registry.outputs.image }}
           DIGEST: ${{ steps.image.outputs.digest }}
           TAGS: ${{ steps.meta.outputs.tags }}
         shell: bash
         run: |
-          image=ghcr.io/nefarius/lupuserv
-          docker pull --platform linux/arm/v7 "$image@$DIGEST"
-          bash scripts/smoke-container.sh "$image@$DIGEST"
+          docker pull --platform linux/arm/v7 "$IMAGE@$DIGEST"
+          bash scripts/smoke-container.sh "$IMAGE@$DIGEST"
           args=()
           while IFS= read -r tag; do
             [[ -z "$tag" ]] || args+=(-t "$tag")
@@ -101,7 +105,7 @@ jobs:
           if [[ "$GITHUB_REF" == "refs/heads/master" ]]; then
             read -r tip _ < <(git ls-remote origin "$GITHUB_REF")
             if [[ "$tip" == "$GITHUB_SHA" ]]; then
-              args+=(-t "$image:latest")
+              args+=(-t "$IMAGE:latest")
             fi
           fi
-          docker buildx imagetools create "${args[@]}" "$image@$DIGEST"
+          docker buildx imagetools create "${args[@]}" "$IMAGE@$DIGEST"

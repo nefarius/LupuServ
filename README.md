@@ -133,10 +133,39 @@ You can choose one of the supported SMS Gateway Providers outlined below:
 Set `POSTGRES_BIND_IP` to the database host's private address and provide distinct
 `POSTGRES_ADMIN_PASSWORD`, `POSTGRES_APP_PASSWORD`, and `POSTGRES_BACKUP_PASSWORD` in a private
 Compose environment file. Set `ConnectionStrings:Events` in the worker to use the `lupuserv` role.
-Update `deploy/postgres/pg_hba.conf` to match the actual source address seen by PostgreSQL.
-Its example permits only `10.20.0.10/32`, the source address after the Aussee WireGuard SNAT.
-Keep port 5432 off the WAN. The example uses the `postgres-backup-local` project's daily backup scheduler.
-Initialization scripts are not rerun when an existing PostgreSQL data directory is reused.
+Replace the example `192.0.2.10/32` in `deploy/postgres/pg_hba.conf` with the worker's private source
+address as seen by PostgreSQL (after any NAT). That single-host rule applies only to `lupuserv`;
+`lupuserv_backup` uses the broader `samenet` rule for directly connected subnets, including the
+private Compose network. Keep port 5432 off the WAN. The example uses the `postgres-backup-local`
+project's daily backup scheduler.
+
+### Upgrade an existing PostgreSQL deployment
+Back up the database, preserve any deployment-specific HBA rules, and schedule a maintenance
+window. Keep the existing `./data` directory. Put the current or intended app and backup passwords
+in the private Compose environment file; the script sets both role passwords to those values.
+Changing `POSTGRES_ADMIN_PASSWORD` in the environment does not reset an existing admin password.
+
+From `deploy/postgres` (or its deployed copy), stop the app and backup clients, then run:
+
+```bash
+docker compose stop backup
+docker compose up -d --wait postgres
+docker compose exec -T -u postgres postgres psql -X -U postgres -d lupuserv-events \
+  -f /docker-entrypoint-initdb.d/10-init-roles.sql
+```
+
+PostgreSQL skips entrypoint initialization on an existing data directory, so the explicit `psql`
+step is required. If the `events` table was created by a different role, transfer that table to the
+app role before restarting the app:
+
+```bash
+docker compose exec -T -u postgres postgres psql -X -v ON_ERROR_STOP=1 \
+  -U postgres -d lupuserv-events -c 'ALTER TABLE public.events OWNER TO lupuserv;'
+```
+
+Update the worker connection string if the credentials changed, restart the worker, then start the
+backup service with `docker compose up -d backup` and verify a backup with
+`docker compose exec -T backup /backup.sh`.
 
 ## Migrate from FerretDB v1
 Use SQLite's backup API to make a consistent snapshot, or stop the old writer and copy the
@@ -157,7 +186,7 @@ Provide the PostgreSQL password via a protected `.pgpass` file or another standa
 set -o pipefail
 python3 scripts/migrate_ferretdb_sqlite_to_postgres.py snapshot.sqlite \
   --legacy-timezone Europe/Vienna --emit-sql |
-  psql -X -v ON_ERROR_STOP=1 -h 10.20.0.2 -U lupuserv -d lupuserv-events
+  psql -X -v ON_ERROR_STOP=1 -h YOUR_PRIVATE_POSTGRES_HOST -U lupuserv -d lupuserv-events
 ```
 
 Keep the SQL stream private: it contains event data. The import checks the complete legacy row set before committing;
