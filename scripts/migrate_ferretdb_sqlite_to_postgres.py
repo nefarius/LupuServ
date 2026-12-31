@@ -2,8 +2,9 @@
 """Rehearse or emit a transactional psql import from a FerretDB v1 SQLite snapshot."""
 import argparse
 from collections import defaultdict
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -18,6 +19,7 @@ COLLECTIONS = {
 }
 COLUMNS = ("created_at, kind, event_type_name, event_type_value, zone_id, sensor_name, username, "
            "raw_message, legacy_timestamp_source, legacy_id")
+UTC = timezone.utc
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
@@ -42,7 +44,7 @@ def timestamp(value, oid, timezone):
         return EPOCH + timedelta(milliseconds=value)
     if not isinstance(value, str):
         raise ValueError("unrecognized CreatedAt")
-    parsed = datetime.fromisoformat(value)
+    parsed = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
     if parsed.tzinfo is not None:
         return parsed.astimezone(UTC)
     # Legacy string dates are local wall time. Use ObjectId time to resolve a DST fold.
@@ -107,6 +109,8 @@ def copy_value(value):
 def emit_sql(rows):
     print(r"\set ON_ERROR_STOP on")
     print("""BEGIN;
+SET LOCAL lock_timeout = '10s';
+SET LOCAL statement_timeout = '10min';
 LOCK TABLE events IN SHARE ROW EXCLUSIVE MODE;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS legacy_id text;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS legacy_timestamp_source text;
@@ -157,8 +161,15 @@ def main():
               else f"{kind}: 0 rows", file=sys.stderr)
     print(f"Empty timestamps recovered from ObjectId: {sum(row[-2] == 'objectid' for row in rows)}", file=sys.stderr)
     if args.emit_sql:
-        emit_sql(rows)
+        try:
+            emit_sql(rows)
+            sys.stdout.flush()
+        except BrokenPipeError:
+            # Keep psql's error visible and still fail the pipeline.
+            with open(os.devnull, "w") as sink:
+                os.dup2(sink.fileno(), sys.stdout.fileno())
+            return 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

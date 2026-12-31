@@ -45,7 +45,9 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker-compose
-    directory: /
+    directories:
+      - /
+      - /deploy/postgres
     schedule:
       interval: weekly
     ignore:
