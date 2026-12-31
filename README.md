@@ -135,7 +135,8 @@ python3 scripts/migrate_ferretdb_sqlite_to_postgres.py snapshot.sqlite \
   --legacy-timezone Europe/Vienna --dry-run
 ```
 
-Use the site's timezone for old string-valued dates. After the new build has initialized `events`,
+Use the site's timezone for old string-valued dates. Empty legacy dates use the ObjectId creation
+time and are marked in `legacy_timestamp_source`. After the new build has initialized `events`,
 repeat with `--emit-sql` and pipe to `psql -X` with shell `pipefail` enabled. Keep the SQL stream
 private: it contains event data. The import checks the complete legacy row set before committing;
 re-running it against the same snapshot won't duplicate events. Rehearse on an isolated database

@@ -16,7 +16,8 @@ COLLECTIONS = {
     "SensorStatusEvent": "SensorStatus",
     "ZoneMobilityEvent": "ZoneMobility",
 }
-COLUMNS = "created_at, kind, event_type_name, event_type_value, zone_id, sensor_name, username, raw_message, legacy_id"
+COLUMNS = ("created_at, kind, event_type_name, event_type_value, zone_id, sensor_name, username, "
+           "raw_message, legacy_timestamp_source, legacy_id")
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
@@ -62,11 +63,14 @@ def parse(kind, payload, timezone):
         raise ValueError("invalid ObjectId")
     event_type = doc["EventType"] if "EventType" in doc else doc
     zone = doc.get("ZoneId")
+    created = doc["CreatedAt"]
+    fallback = created == ""
+    created_at = (EPOCH + timedelta(seconds=int(oid[:8], 16))) if fallback else timestamp(created, oid, timezone)
     return (
-        timestamp(doc["CreatedAt"], oid, timezone), kind, text(event_type["Name"]),
+        created_at, kind, text(event_type["Name"]),
         int32(event_type["Value"]), None if zone is None else int32(zone),
         text(doc.get("SensorName"), optional=True), text(doc.get("Username"), optional=True),
-        text(doc.get("RawMessage"), optional=True), oid,
+        text(doc.get("RawMessage"), optional=True), "objectid" if fallback else None, oid,
     )
 
 
@@ -105,6 +109,7 @@ def emit_sql(rows):
     print("""BEGIN;
 LOCK TABLE events IN SHARE ROW EXCLUSIVE MODE;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS legacy_id text;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS legacy_timestamp_source text;
 CREATE UNIQUE INDEX IF NOT EXISTS ix_events_legacy_id ON events (kind, legacy_id);
 CREATE TEMP TABLE legacy_stage (LIKE events);
 ALTER TABLE legacy_stage ALTER COLUMN id DROP NOT NULL;""")
@@ -150,6 +155,7 @@ def main():
         dates = groups[kind]
         print(f"{kind}: {len(dates)} rows; UTC range {dates[0]} .. {dates[-1]}" if dates
               else f"{kind}: 0 rows", file=sys.stderr)
+    print(f"Empty timestamps recovered from ObjectId: {sum(row[-2] == 'objectid' for row in rows)}", file=sys.stderr)
     if args.emit_sql:
         emit_sql(rows)
 

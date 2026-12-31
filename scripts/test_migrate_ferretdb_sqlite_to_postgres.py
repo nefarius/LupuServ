@@ -45,6 +45,14 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(copy_value(None), r"\N")
         self.assertEqual(copy_value("\\N\t\n\r"), r"\\N\t\n\r")
 
+    def test_empty_legacy_date_marks_object_id_fallback(self):
+        row = parse("ZoneMobility", json.dumps({
+            "$s": {"p": {}}, "_id": "64d7aacf894816e5162835ed",
+            "CreatedAt": "", "Name": "DC Open", "Value": "1",
+        }), self.timezone)
+        self.assertEqual(row[0], datetime(2023, 8, 12, 15, 52, 47, tzinfo=UTC))
+        self.assertEqual(row[-2], "objectid")
+
 
 if __name__ == "__main__":
     unittest.main()
