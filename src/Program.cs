@@ -67,12 +67,12 @@ switch (serviceConfig.Gateway)
 
 // ClickSend API
 builder.Services.AddTransient<ClickSendBasicAuthHeaderHandler>();
-builder.Services.AddRefitClient<IClickSendApi>()
+builder.Services.AddRefitGeneratedClient<IClickSendApi>()
     .ConfigureHttpClient(c => c.BaseAddress = new Uri("https://rest.clicksend.com/"))
     .AddHttpMessageHandler<ClickSendBasicAuthHeaderHandler>();
 // Central Station Web APIs
 builder.Services.AddTransient<CentralStationBasicAuthHeaderHandler>();
-builder.Services.AddRefitClient<ISensorListApi>(new RefitSettings(new BrokenJsonSerializer()))
+builder.Services.AddRefitGeneratedClient<ISensorListApi>(new RefitSettings(new BrokenJsonSerializer()))
     .ConfigureHttpClient(c => c.BaseAddress = serviceConfig.CentralStation.Address)
     .AddHttpMessageHandler<CentralStationBasicAuthHeaderHandler>()
     .AddPolicyHandler(Policy<HttpResponseMessage>
@@ -92,7 +92,7 @@ if (gotifyConfig is not null)
 {
     if (gotifyConfig.Status is not null && gotifyConfig.Status!.IsEnabled)
     {
-        builder.Services.AddRefitClient<IGotifyStatusApi>().ConfigureHttpClient(c =>
+        builder.Services.AddRefitGeneratedClient<IGotifyStatusApi>().ConfigureHttpClient(c =>
         {
             c.BaseAddress = gotifyConfig.Status.Url ?? gotifyConfig.Url;
             c.DefaultRequestHeaders.Add("X-Gotify-Key", gotifyConfig.Status.AppToken);
@@ -102,7 +102,7 @@ if (gotifyConfig is not null)
 
     if (gotifyConfig.Alarm is not null && gotifyConfig.Alarm!.IsEnabled)
     {
-        builder.Services.AddRefitClient<IGotifyAlarmApi>().ConfigureHttpClient(c =>
+        builder.Services.AddRefitGeneratedClient<IGotifyAlarmApi>().ConfigureHttpClient(c =>
         {
             c.BaseAddress = gotifyConfig.Alarm.Url ?? gotifyConfig.Url;
             c.DefaultRequestHeaders.Add("X-Gotify-Key", gotifyConfig.Alarm.AppToken);
@@ -112,7 +112,7 @@ if (gotifyConfig is not null)
 
     if (gotifyConfig.System is not null && gotifyConfig.System!.IsEnabled)
     {
-        builder.Services.AddRefitClient<IGotifySystemApi>().ConfigureHttpClient(c =>
+        builder.Services.AddRefitGeneratedClient<IGotifySystemApi>().ConfigureHttpClient(c =>
         {
             c.BaseAddress = gotifyConfig.System.Url ?? gotifyConfig.Url;
             c.DefaultRequestHeaders.Add("X-Gotify-Key", gotifyConfig.System.AppToken);
@@ -122,7 +122,7 @@ if (gotifyConfig is not null)
 
     if (gotifyConfig.Sensors is not null && gotifyConfig.Sensors!.IsEnabled)
     {
-        builder.Services.AddRefitClient<IGotifySensorsApi>().ConfigureHttpClient(c =>
+        builder.Services.AddRefitGeneratedClient<IGotifySensorsApi>().ConfigureHttpClient(c =>
         {
             c.BaseAddress = gotifyConfig.Sensors.Url ?? gotifyConfig.Url;
             c.DefaultRequestHeaders.Add("X-Gotify-Key", gotifyConfig.Sensors.AppToken);

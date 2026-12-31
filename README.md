@@ -20,7 +20,7 @@ and thanks to this thing not provide any logs or sources, who knows why. This le
 grab events from: Contact-ID (which I have no idea what that is and what to do with it) and E-Mail.
 
 I decided to abuse the E-Mail functionality to receive alarm (and status change) events by faking an SMTP-Server, which
-in turn transforms the mail body and sends it to an SMS gateway in proxy. The application uses .NET 9.0 and is designed
+in turn transforms the mail body and sends it to an SMS gateway in proxy. The application uses .NET 10 LTS and is designed
 as a Worker compatible with Docker, so it should run on any supported Linux system.
 
 ## Supported Systems
@@ -64,15 +64,16 @@ them or focus on additional features.
 
 ## How to build
 
-Here's an example using my own tag (adapt accordingly). Since I plan on running the service on a Raspberry Pi 2 Model B
-Rev 1.1 (ARM32) and build on Windows amd64, we need to specify the correct target platform:
+CI builds `ghcr.io/nefarius/lupuserv` for `linux/amd64`, `linux/arm64`, and `linux/arm/v7`. Pull
+`:latest` for the default-branch build, or use a commit tag (`:sha-<full-commit>`) for reproducible deployments.
+To build a local image for the Raspberry Pi 2:
 
 ```bash
-docker build --push --platform linux/arm/v7 -t nefarius.azurecr.io/lupuserv:latest .
+docker buildx build --platform linux/arm/v7 --load -t lupuserv:local .
 ```
 
-Since the Raspberry Pi has limited computing power, I prefer to build the image on my main PC and download and run
-it on the Pi.
+For managed builds and tests, run `dotnet test -c Release` with the SDK selected by `global.json`.
+Set `LUPUSERV_TEST_POSTGRES` to a test database connection string to exercise the PostgreSQL store as CI does.
 
 ## How to set up
 
@@ -123,6 +124,23 @@ You can choose one of the supported SMS Gateway Providers outlined below:
 - **Optional:** to get Arm/Home/Disarm events sent as status messages, you need to explicitly enable them in the PIN
   Codes settings:  
   ![PIN-Codes](./assets/D4JOzRXITd.png)
+
+## Migrate from FerretDB v1
+Use SQLite's backup API to make a consistent snapshot, or stop the old writer and copy the
+database with any remaining WAL. Keep the original data and configuration for rollback. With
+SQLite 3.37 or newer, run:
+
+```bash
+python3 scripts/migrate_ferretdb_sqlite_to_postgres.py snapshot.sqlite \
+  --legacy-timezone Europe/Vienna --dry-run
+```
+
+Use the site's timezone for old string-valued dates. Empty legacy dates use the ObjectId creation
+time and are marked in `legacy_timestamp_source`. After the new build has initialized `events`,
+repeat with `--emit-sql` and pipe to `psql -X` with shell `pipefail` enabled. Keep the SQL stream
+private: it contains event data. The import checks the complete legacy row set before committing;
+re-running it against the same snapshot won't duplicate events. Rehearse on an isolated database
+and take the final snapshot after quiescing the old writer.
 
 ## Sources & 3rd party credits
 

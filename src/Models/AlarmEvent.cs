@@ -98,6 +98,7 @@ public sealed partial class AlarmEvent
         {
             parsedEvent.EventType = AlarmEventType.FromName(match.Groups[1].Value);
             parsedEvent.SensorName = match.Groups[2].Value;
+            return true;
         }
 
         match = SabotageAlarmSensorReportedRegex().Match(message);
@@ -106,6 +107,7 @@ public sealed partial class AlarmEvent
         {
             parsedEvent.EventType = AlarmEventType.FromName(match.Groups[1].Value);
             parsedEvent.SensorName = match.Groups[2].Value;
+            return true;
         }
 
         match = SabotageAlarmDisabledSensorReportedRegex().Match(message);
@@ -114,6 +116,7 @@ public sealed partial class AlarmEvent
         {
             parsedEvent.EventType = AlarmEventType.FromName(match.Groups[1].Value);
             parsedEvent.SensorName = match.Groups[2].Value;
+            return true;
         }
 
         throw new NotImplementedException("Couldn't parse event type");

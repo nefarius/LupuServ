@@ -1,10 +1,8 @@
-﻿version: "2.4"
-
-services:
+﻿services:
   # main service
   lupuserv-app:
-    #image: nefarius.azurecr.io/lupuserv:latest
-    build: .
+    image: ghcr.io/nefarius/lupuserv:latest
+    # build: .
     container_name: lupuserv-app
     restart: unless-stopped
     environment:
@@ -13,7 +11,7 @@ services:
       - Service__ClickSend__Username=<YourClickSendUsername>
       - Service__ClickSend__Token=<YourClickSendToken>
     volumes:
-      - ./appsettings.json:/app/appsettings.json:ro
+      - ./appsettings.json:/app/appsettings.Production.json:ro
       # Uncomment when using a remote Postgres with SSL Mode=VerifyFull:
       # - ./certs/ca.crt:/path/to/ca.crt:ro
     ports:
