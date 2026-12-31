@@ -32,7 +32,7 @@ services:
         max-file: "3"
 
   backup:
-    image: prodrigestivill/postgres-backup-local:18-alpine
+    image: prodrigestivill/postgres-backup-local:19-alpine
     restart: unless-stopped
     depends_on:
       postgres:
